@@ -1859,4 +1859,81 @@ jobs:
                   val c = MaterialCardView(this).apply {
                       radius = 24f; cardElevation = 3f
                       setCardBackgroundColor(Color.WHITE)
-                      strokeWidth = 
+                      strokeWidth = 2; strokeColor = Color.parseColor("#E2E8F0")
+                      layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+                      isClickable = true; isFocusable = true
+                      setOnClickListener { onClick() }
+                  }
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                      setPadding(28, 24, 28, 24)
+                  }
+                  row.addView(LinearLayout(this).apply {
+                      background = GradientDrawable().apply { cornerRadius = 22f; setColor(Color.parseColor(colorHex)) }
+                      layoutParams = LinearLayout.LayoutParams(84, 84).apply { rightMargin = 20 }
+                      gravity = Gravity.CENTER
+                      addView(TextView(this@SettingsActivity).apply { text = icon; textSize = 32f; gravity = Gravity.CENTER })
+                  })
+                  val info = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                  }
+                  info.addView(TextView(this).apply {
+                      text = title; textSize = 15f
+                      setTextColor(Color.parseColor("#0F172A")); setTypeface(typeface, Typeface.BOLD)
+                  })
+                  info.addView(TextView(this).apply {
+                      text = sub; textSize = 12f; setTextColor(Color.parseColor("#64748B")); setPadding(0, 4, 0, 0)
+                  })
+                  row.addView(info)
+                  row.addView(TextView(this).apply { text = ">"; textSize = 20f; setTextColor(Color.parseColor("#94A3B8")) })
+                  c.addView(row); return c
+              }
+
+              private fun buildCsv(): String {
+                  val sb = StringBuilder()
+                  sb.append("Date,Pair,Direction,Entry,Exit,Qty,PnL,Strategy,Session,Emotion,Notes\n")
+                  val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+                  for (t in store.all().sortedBy { it.date }) {
+                      sb.append(df.format(Date(t.date))).append(",")
+                          .append(t.pair).append(",")
+                          .append(t.direction).append(",")
+                          .append(t.entry).append(",")
+                          .append(t.exit).append(",")
+                          .append(t.qty).append(",")
+                          .append(t.pnl).append(",")
+                          .append(t.strategy).append(",")
+                          .append(t.session).append(",")
+                          .append(t.emotion).append(",")
+                          .append("\"").append(t.notes.replace("\"","\"\"")).append("\"").append("\n")
+                  }
+                  return sb.toString()
+              }
+
+              private fun buildJson(): String {
+                  val a = JSONArray()
+                  store.all().forEach { a.put(it.toJson()) }
+                  return a.toString(2)
+              }
+
+              private fun saveTo(uri: android.net.Uri, content: String, type: String) {
+                  try {
+                      contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+                      Toast.makeText(this, "$type সেভ হয়েছে", Toast.LENGTH_LONG).show()
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "সেভ ব্যর্থ: ${e.message}", Toast.LENGTH_LONG).show()
+                  }
+              }
+          }
+          ST_EOF
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Trading-Master-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
