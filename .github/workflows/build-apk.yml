@@ -711,7 +711,7 @@ jobs:
                       orientation = LinearLayout.HORIZONTAL
                       layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 }
                   }
-                  qr.addView(quickStat("পড়া", "$lessonsRead/${Content.lessons.size}", "#3B82F6"))
+                  qr.addView(quickStat("পড়া", "${lessonsRead}/${Content.lessons.size}", "#3B82F6"))
                   qr.addView(quickStat("সেরা পেয়ার", bestPairName, "#10B981"))
 
                   col.addView(hero)
@@ -835,7 +835,7 @@ jobs:
                           setTypeface(typeface, Typeface.BOLD)
                       })
                       info.addView(TextView(this).apply {
-                          text = "$countটি লেসন"; textSize = 12f
+                          text = "${count}টি লেসন"; textSize = 12f
                           setTextColor(Color.parseColor("#64748B")); setPadding(0, 4, 0, 0)
                       })
                       row.addView(info)
