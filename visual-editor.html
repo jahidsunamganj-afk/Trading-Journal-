@@ -1,795 +1,453 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <title>Floating Visual In-Place Popup Editor • Agency Studio</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Visual In-Place Website Editor (1-Build Batch Publish)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0f172a; }
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    /* আসল ওয়েবসাইট প্রিভিউ ফ্রেম */
+    #siteFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
 
-    <!-- Google Fonts: Inter & Hind Siliguri -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    /* নিচে থাকা ছোট্ট ফ্লোটিং টুলবার */
+    #floatingBar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 50px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.15);
+      z-index: 9999;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    #floatingBar select, #floatingBar button {
+      border: none;
+      border-radius: 25px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #pageSelect { background: #1e293b; color: #fff; outline: none; max-width: 180px; }
+    .btn-new { background: #3b82f6; color: #fff; }
+    .btn-publish { background: #10b981; color: #fff; }
+    .btn-logout { background: #ef4444; color: #fff; padding: 8px 12px !important; }
+    .badge {
+      background: #f59e0b;
+      color: #000;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 12px;
+      margin-left: 4px;
+    }
 
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <style>
-        body {
-            font-family: 'Inter', 'Hind Siliguri', sans-serif;
-            scroll-behavior: smooth;
-        }
-
-        /* এডিট মোড হাইলাইট ও হোভার ইফেক্ট */
-        body.edit-mode [data-editable] {
-            cursor: pointer !important;
-            transition: outline 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
-        }
-        body.edit-mode [data-editable]:hover {
-            outline: 2px dashed #3b82f6 !important;
-            outline-offset: 4px;
-            background-color: rgba(59, 130, 246, 0.04);
-            border-radius: 6px;
-        }
-        body.edit-mode img[data-editable]:hover {
-            outline: 3px dashed #3b82f6 !important;
-            outline-offset: 3px;
-            filter: brightness(0.96);
-        }
-
-        /* ফ্লোটিং টুলটিপ ব্যাজ */
-        #hover-tooltip {
-            position: fixed;
-            pointer-events: none;
-            z-index: 9998;
-            background: #2563eb;
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 4px 10px;
-            border-radius: 9999px;
-            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
-            display: none;
-            transform: translate(-0%, -115%);
-            white-space: nowrap;
-            letter-spacing: 0.01em;
-        }
-
-        /* ফ্লোটিং বটম টুলবার গ্লাসমরফিজম */
-        .floating-dock {
-            background: rgba(15, 23, 42, 0.88);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-        }
-
-        /* মডাল অ্যানিমেশন */
-        .modal-card {
-            animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        @keyframes modalPop {
-            from { opacity: 0; transform: scale(0.94) translateY(8px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-    </style>
+    /* পপআপ মডাল স্টাইল */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      padding: 15px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #fff;
+      color: #0f172a;
+      width: 100%;
+      max-width: 460px;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    .modal-box h3 { margin: 0 0 14px; font-size: 18px; }
+    .modal-box label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    .modal-box input, .modal-box select, .modal-box textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .modal-box textarea { min-height: 110px; resize: vertical; }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .modal-actions button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-cancel { background: #e2e8f0; color: #334155; }
+    .btn-save { background: #2563eb; color: #fff; }
+  </style>
 </head>
-<body class="edit-mode bg-white text-slate-900 pb-28">
+<body>
 
-    <!-- ফ্লোটিং হোভার টুলটিপ -->
-    <div id="hover-tooltip">Click to edit</div>
-
-    <!-- লাইভ ওয়েবসাইট কনটেন্ট এরিয়া (সম্পূর্ণ ফুল-স্ক্রিন) -->
-    <div id="live-website-root"></div>
-
-    <!-- ==================== ফ্লোটিং বটম টুলবার (Pill-Shaped Dock) ==================== -->
-    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-fit">
-        <div class="floating-dock text-white px-2.5 sm:px-3.5 py-2 rounded-full flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap sm:flex-nowrap">
-            
-            <!-- ব্র্যান্ড ডট -->
-            <div class="hidden md:flex items-center gap-2 pl-2 pr-2 border-r border-white/15">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span class="text-xs font-bold tracking-tight text-slate-100">Studio</span>
-            </div>
-
-            <!-- পেজ সুইচার ড্রপডাউন -->
-            <div class="relative flex items-center">
-                <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-blue-400 absolute left-3 pointer-events-none"></i>
-                <select id="page-switcher" class="bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 text-xs font-semibold pl-8 pr-7 py-2 rounded-full border border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer appearance-none max-w-[165px] sm:max-w-[210px] truncate transition">
-                    <!-- JS দিয়ে লোড হবে -->
-                </select>
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none"></i>
-            </div>
-
-            <!-- Edit Mode / Preview Mode টগল -->
-            <button id="toggle-edit-mode" class="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-blue-600/25 text-blue-300 border border-blue-500/40 hover:bg-blue-600/35 transition shrink-0" title="এডিট মোড চালু বা বন্ধ করুন">
-                <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
-                <span id="edit-mode-label">Edit ON</span>
-            </button>
-
-            <!-- + নতুন পেজ বাটন -->
-            <button id="open-new-page-btn" class="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-white/10 transition shrink-0">
-                <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-sky-400"></i>
-                <span class="hidden sm:inline">+ নতুন পেজ</span>
-                <span class="sm:hidden">পেজ</span>
-            </button>
-
-            <!-- 🚀 Publish All (1 Build) বাটন -->
-            <button id="open-publish-btn" class="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/30 transition active:scale-95 shrink-0">
-                <span>🚀 Publish All</span>
-                <span id="draft-badge" class="min-w-[20px] h-[20px] px-1.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex items-center justify-center shadow-sm">0</span>
-            </button>
-        </div>
+  <!-- ১. লগইন পপআপ (GitHub PAT Token) -->
+  <div id="loginModal" class="modal-overlay active">
+    <div class="modal-box">
+      <h3>🔐 Visual Studio Login</h3>
+      <p style="font-size:13px;color:#475569;margin-top:0;">আপনার GitHub রিপোজিটরি তথ্য ও Token দিন (এটি শুধু আপনার ব্রাউজারেই থাকবে):</p>
+      <label>GitHub Username</label>
+      <input type="text" id="ghUser" value="jahidsunamganj-afk" />
+      <label>Repository Name</label>
+      <input type="text" id="ghRepo" value="Trading-Journal-" />
+      <label>Branch Name</label>
+      <input type="text" id="ghBranch" value="main" />
+      <label>Personal Access Token (PAT)</label>
+      <input type="password" id="ghToken" placeholder="github_pat_xxxx অথবা ghp_xxxx" />
+      <div class="modal-actions">
+        <button class="btn-save" onclick="connectGitHub()">লগইন ও ওয়েবসাইট লোড করুন</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ==================== পপআপ মডাল ১: টেক্সট এডিটর ==================== -->
-    <div id="text-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="modal-card bg-white text-slate-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
-                        <i data-lucide="type" class="w-4 h-4"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">লেখা পরিবর্তন করুন (Edit Text)</h3>
-                        <p class="text-[11px] text-slate-500" id="text-modal-label">Text Element</p>
-                    </div>
-                </div>
-                <button class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="p-5">
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">নতুন লেখা লিখুন:</label>
-                <textarea id="text-edit-input" rows="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"></textarea>
-                <div class="flex items-center justify-end gap-2 mt-4">
-                    <button class="close-modal px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
-                    <button id="save-text-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition">ড্রাফটে সেভ করুন</button>
-                </div>
-            </div>
-        </div>
+  <!-- ২. আসল ওয়েবসাইট প্রিভিউ (পুরো স্ক্রিন) -->
+  <iframe id="siteFrame" title="Live Site Editor"></iframe>
+
+  <!-- ৩. ছোট্ট ফ্লোটিং টুলবার -->
+  <div id="floatingBar" style="display:none;">
+    <select id="pageSelect" onchange="loadPageFromRepo(this.value)"></select>
+    <button class="btn-new" onclick="openNewPageModal()">➕ নতুন পেজ</button>
+    <button class="btn-publish" onclick="publishAllDrafts()">
+      🚀 Publish <span id="draftCount" class="badge">0</span>
+    </button>
+    <button class="btn-logout" onclick="logout()" title="Logout">✕</button>
+  </div>
+
+  <!-- ৪. ভিজুয়াল এডিট পপআপ (লেখা / ছবি / লিংক ও বাটন) -->
+  <div id="editModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3 id="editModalTitle">এডিট করুন</h3>
+      <div id="editModalBody"></div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('editModal')">বাতিল</button>
+        <button class="btn-save" id="editSaveBtn">ড্রাফটে সেভ করুন</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ==================== পপআপ মডাল ২: ইমেজ পরিবর্তন ও আপলোড ==================== -->
-    <div id="image-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="modal-card bg-white text-slate-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
-                        <i data-lucide="image" class="w-4 h-4"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">ছবি পরিবর্তন / আপলোড করুন</h3>
-                        <p class="text-[11px] text-slate-500">Upload Image or Paste URL</p>
-                    </div>
-                </div>
-                <button class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="p-5 space-y-4">
-                <!-- বর্তমান ছবির প্রিভিউ -->
-                <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 h-36 flex items-center justify-center">
-                    <img id="modal-image-preview" src="" alt="Preview" class="w-full h-full object-cover">
-                </div>
-
-                <!-- ফাইল আপলোড -->
-                <label class="block border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50 hover:bg-blue-50/40 group">
-                    <input type="file" id="image-file-input" accept="image/*" class="hidden">
-                    <i data-lucide="upload-cloud" class="w-6 h-6 text-slate-400 group-hover:text-blue-600 mx-auto mb-1 transition"></i>
-                    <p class="text-xs font-bold text-slate-700">কম্পিউটার বা মোবাইল থেকে নতুন ছবি আপলোড করুন</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">PNG, JPG, WebP (স্বয়ংক্রিয়ভাবে Draft-এ জমা হবে)</p>
-                </label>
-
-                <div class="relative flex items-center">
-                    <div class="flex-grow border-t border-slate-200"></div>
-                    <span class="shrink-0 mx-3 text-[11px] font-semibold text-slate-400 uppercase">অথবা</span>
-                    <div class="flex-grow border-t border-slate-200"></div>
-                </div>
-
-                <!-- URL ইনপুট -->
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">ছবির লিংক (Image URL)</label>
-                    <input type="url" id="image-url-input" placeholder="https://..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-1">
-                    <button class="close-modal px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
-                    <button id="save-image-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition">ছবি আপডেট করুন</button>
-                </div>
-            </div>
-        </div>
+  <!-- ৫. নতুন পেজ যোগ করার পপআপ (Portfolio / Services / Custom) -->
+  <div id="newPageModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>➕ নতুন পেজ যোগ করুন</h3>
+      <label>পেজের ধরন (ফোল্ডার সিলেক্ট করুন)</label>
+      <select id="newPageFolder">
+        <option value="portfolio">Portfolio (portfolio/)</option>
+        <option value="services">Services (services/)</option>
+        <option value="pages">Other Pages (pages/)</option>
+        <option value="">Main Root Folder (/)</option>
+      </select>
+      <label>ফাইলের নাম (ইংরেজিতে, স্পেস ছাড়া)</label>
+      <input type="text" id="newPageName" placeholder="যেমন: ecommerce-project.html" />
+      <label>AI দিয়ে তৈরি HTML কোড পেস্ট করুন</label>
+      <textarea id="newPageCode" placeholder="<!DOCTYPE html> ..."></textarea>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('newPageModal')">বাতিল</button>
+        <button class="btn-save" onclick="saveNewPageToDraft()">ড্রাফটে যোগ করুন</button>
+      </div>
     </div>
+  </div>
 
-    <!-- ==================== পপআপ মডাল ৩: লিংক ও মেনু এডিটর ==================== -->
-    <div id="link-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="modal-card bg-white text-slate-900 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                        <i data-lucide="link-2" class="w-4 h-4"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">মেনু / বাটন লিংক এডিট</h3>
-                        <p class="text-[11px] text-slate-500">Edit Label & Destination URL</p>
-                    </div>
-                </div>
-                <button class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="p-5 space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">নাম / লেখা (Button or Menu Label)</label>
-                    <input type="text" id="link-label-input" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">গন্তব্য লিংক (Destination URL / href)</label>
-                    <input type="text" id="link-href-input" placeholder="/portfolio/project.html" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-1">
-                    <button class="close-modal px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
-                    <button id="save-link-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition">ড্রাফটে সেভ করুন</button>
-                </div>
-            </div>
-        </div>
-    </div>
+<script>
+  let config = JSON.parse(localStorage.getItem('gh_editor_cfg') || 'null');
+  let drafts = JSON.parse(localStorage.getItem('gh_editor_drafts') || '{}');
+  let currentPath = '';
+  let activeEl = null;
 
-    <!-- ==================== পপআপ মডাল ৪: + নতুন পেজ (AI HTML) ==================== -->
-    <div id="new-page-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="modal-card bg-white text-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
-                        <i data-lucide="file-plus-2" class="w-4 h-4"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">➕ নতুন পেজ যোগ করুন (Add New Page)</h3>
-                        <p class="text-[11px] text-slate-500">নতুন Portfolio, Service বা কাস্টম AI HTML পেজ তৈরি করুন</p>
-                    </div>
-                </div>
-                <button class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="p-5 space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">ফোল্ডার (Folder)</label>
-                        <select id="new-page-folder" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-                            <option value="portfolio/">portfolio/</option>
-                            <option value="services/">services/</option>
-                            <option value="pages/">pages/</option>
-                            <option value="">root (/)</option>
-                        </select>
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">ফাইলের নাম (Filename)</label>
-                        <input type="text" id="new-page-filename" placeholder="brand-redesign.html" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                </div>
+  if (config) {
+    document.getElementById('loginModal').classList.remove('active');
+    document.getElementById('floatingBar').style.display = 'flex';
+    updateDraftBadge();
+    initRepoFiles();
+  }
 
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="text-xs font-semibold text-slate-600">AI-Generated HTML কোড পেস্ট করুন</label>
-                        <button id="load-sample-html-btn" class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-lg transition">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Load Sample AI HTML
-                        </button>
-                    </div>
-                    <textarea id="new-page-html-input" rows="8" placeholder="<!-- এখানে আপনার নতুন পেজের HTML কোড পেস্ট করুন -->" class="w-full rounded-xl border border-slate-300 bg-slate-950 text-emerald-300 p-3.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                </div>
+  function connectGitHub() {
+    const user = document.getElementById('ghUser').value.trim();
+    const repo = document.getElementById('ghRepo').value.trim();
+    const branch = document.getElementById('ghBranch').value.trim() || 'main';
+    const token = document.getElementById('ghToken').value.trim();
+    if (!user || !repo || !token) return alert('সবগুলো ঘর পূরণ করুন!');
+    config = { user, repo, branch, token };
+    localStorage.setItem('gh_editor_cfg', JSON.stringify(config));
+    document.getElementById('loginModal').classList.remove('active');
+    document.getElementById('floatingBar').style.display = 'flex';
+    initRepoFiles();
+  }
 
-                <div class="flex items-center justify-end gap-2 pt-1">
-                    <button class="close-modal px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
-                    <button id="confirm-add-page-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition flex items-center gap-1.5">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> ড্রাফটে যোগ করুন
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+  function logout() {
+    if (confirm('লগআউট করলে ব্রাউজারের টোকেন মুছে যাবে। নিশ্চিত?')) {
+      localStorage.removeItem('gh_editor_cfg');
+      location.reload();
+    }
+  }
 
-    <!-- ==================== পপআপ মডাল ৫: Single-Click Batch Publish (1 Build) ==================== -->
-    <div id="publish-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="modal-card bg-white text-slate-900 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                        <i data-lucide="rocket" class="w-4 h-4"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">Single-Click Batch Publish</h3>
-                        <p class="text-[11px] text-emerald-700 font-semibold">মাত্র ১টি Cloudflare বিল্ড খরচ হবে</p>
-                    </div>
-                </div>
-                <button class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="p-5 space-y-4">
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    নিচের সবগুলো পরিবর্তন <b>একটি মাত্র GitHub Commit</b>-এ পুশ করা হবে:
-                </p>
-                <div id="publish-queue-list" class="bg-slate-50 border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto space-y-2 text-xs"></div>
+  async function ghFetch(endpoint, options = {}) {
+    const res = await fetch(`https://api.github.com/repos/${config.user}/${config.repo}${endpoint}`, {
+      ...options,
+      headers: {
+        'Authorization': `token ${config.token}`,
+        'Accept': 'application/vnd.github.v3+json',
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) throw new Error('GitHub API Error: ' + res.status);
+    return res.json();
+  }
 
-                <!-- প্রোগ্রেস বার -->
-                <div id="publish-progress" class="hidden space-y-2">
-                    <div class="flex justify-between text-[11px] font-bold text-slate-700">
-                        <span id="publish-step-label">GitHub Git Tree API-তে আপলোড হচ্ছে...</span>
-                        <span id="publish-percent-label">0%</span>
-                    </div>
-                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                        <div id="publish-bar" class="h-full bg-gradient-to-r from-blue-600 to-emerald-500 w-0 transition-all duration-300"></div>
-                    </div>
-                </div>
+  async function initRepoFiles() {
+    try {
+      const data = await ghFetch(`/git/trees/${config.branch}?recursive=1`);
+      const htmlFiles = data.tree
+        .filter(f => f.type === 'blob' && f.path.endsWith('.html') && !f.path.includes('visual-editor.html') && !f.path.includes('editor.html'))
+        .map(f => f.path);
 
-                <div class="flex items-center justify-end gap-2 pt-1">
-                    <button class="close-modal px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">বাতিল</button>
-                    <button id="confirm-publish-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 transition">
-                        Confirm Publish (1 Build)
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+      const sel = document.getElementById('pageSelect');
+      sel.innerHTML = '';
+      htmlFiles.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p;
+        sel.appendChild(opt);
+      });
+      if (htmlFiles.includes('index.html')) {
+        sel.value = 'index.html';
+        loadPageFromRepo('index.html');
+      } else if (htmlFiles.length > 0) {
+        loadPageFromRepo(htmlFiles[0]);
+      }
+    } catch (e) {
+      alert('রিপোজিটরি লোড করা যায়নি! Token ও নাম চেক করুন।');
+      localStorage.removeItem('gh_editor_cfg');
+      location.reload();
+    }
+  }
 
-    <!-- ==================== টোস্ট নোটিফিকেশন ==================== -->
-    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] transform -translate-y-24 opacity-0 transition-all duration-300 bg-slate-900/95 backdrop-blur text-white px-4 py-2.5 rounded-full shadow-2xl border border-white/15 flex items-center gap-2 text-xs font-semibold whitespace-nowrap">
-        <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 shrink-0"></i>
-        <span id="toast-text">যেকোনো লেখা, ছবি, মেনু বা বাটনে ক্লিক করে সরাসরি এডিট করুন!</span>
-    </div>
+  async function loadPageFromRepo(path) {
+    currentPath = path;
+    let html = '';
+    if (drafts[path] && !drafts[path].isBinary) {
+      html = drafts[path].content;
+    } else {
+      const file = await ghFetch(`/contents/${path}?ref=${config.branch}`);
+      html = decodeURIComponent(escape(atob(file.content.replace(/\n/g, ''))));
+    }
+    const iframe = document.getElementById('siteFrame');
+    iframe.srcdoc = html;
+    iframe.onload = () => attachInPlaceClickListeners(iframe.contentDocument);
+  }
 
-    <!-- ==================== JavaScript লজিক ==================== -->
-    <script>
-        // ১. ওয়েবসাইটের পেজসমূহের HTML ডাটা
-        const pages = {
-            'index.html': `
-                <!-- নেভবার -->
-                <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-100">
-                    <div class="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
-                        <a href="#home" data-editable="link" data-label="Logo / Home Link" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight text-slate-900">
-                            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/25 text-sm">N</span>
-                            NovaWeb Agency
-                        </a>
-                        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-                            <a href="#home" data-editable="link" data-label="Menu Link" class="text-blue-600 font-semibold">Home</a>
-                            <a href="#portfolio" data-editable="link" data-label="Menu Link" class="hover:text-blue-600 transition">Portfolio</a>
-                            <a href="#services" data-editable="link" data-label="Menu Link" class="hover:text-blue-600 transition">Services</a>
-                            <a href="#about" data-editable="link" data-label="Menu Link" class="hover:text-blue-600 transition">About</a>
-                            <a href="#contact" data-editable="link" data-label="Menu Link" class="hover:text-blue-600 transition">Contact</a>
-                        </nav>
-                        <a href="#contact" data-editable="link" data-label="CTA Button" class="px-4 py-2 rounded-full bg-slate-900 hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
-                            Get Quote
-                        </a>
-                    </div>
-                </header>
+  function attachInPlaceClickListeners(doc) {
+    if (!doc) return;
+    const style = doc.createElement('style');
+    style.textContent = `
+      *:hover { outline: 2px dashed #3b82f6 !important; cursor: pointer !important; }
+    `;
+    doc.head.appendChild(style);
 
-                <!-- হিরো সেকশন -->
-                <section id="home" class="relative overflow-hidden bg-gradient-to-b from-slate-50 to-white py-16 sm:py-24 px-5 sm:px-8">
-                    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                        <div>
-                            <span data-editable="text" data-label="Hero Badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold mb-5">
-                                🚀 Next-Gen Web Agency
-                            </span>
-                            <h1 data-editable="text" data-label="Hero Heading" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.15] mb-5">
-                                আমরা তৈরি করি দ্রুতগতির ও আধুনিক ওয়েবসাইট
-                            </h1>
-                            <p data-editable="text" data-label="Hero Subheading" class="text-slate-600 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">
-                                আপনার ব্যবসার জন্য কাস্টম ওয়েব ডিজাইন, ই-কমার্স স্টোর এবং SEO-ফ্রেন্ডলি সল্যুশন যা ভিজিটরকে কাস্টমারে রূপান্তর করে।
-                            </p>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <a href="#portfolio" data-editable="link" data-label="Primary Button" class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-lg shadow-blue-600/25 transition">
-                                    View Our Work
-                                </a>
-                                <a href="#services" data-editable="link" data-label="Secondary Button" class="px-6 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold transition">
-                                    Explore Services
-                                </a>
-                            </div>
-                        </div>
-                        <div class="relative">
-                            <div class="rounded-3xl overflow-hidden shadow-2xl border border-slate-200 bg-slate-100">
-                                <img src="https://placehold.co/900x620/0f172a/ffffff?text=NovaWeb+Agency+Showcase" data-editable="image" data-label="Hero Showcase Image" alt="Agency Showcase" class="w-full h-auto object-cover">
-                            </div>
-                        </div>
-                    </div>
-                </section>
+    doc.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = e.target;
+      activeEl = el;
 
-                <!-- পোর্টফোলিও সেকশন (৩টি কার্ড) -->
-                <section id="portfolio" class="py-16 sm:py-20 px-5 sm:px-8 max-w-7xl mx-auto">
-                    <div class="text-center max-w-2xl mx-auto mb-12">
-                        <h2 data-editable="text" data-label="Portfolio Title" class="text-3xl font-extrabold text-slate-900 mb-3">সাম্প্রতিক পোর্টফোলিও</h2>
-                        <p data-editable="text" data-label="Portfolio Subtitle" class="text-slate-600 text-sm sm:text-base">আমাদের তৈরি করা সেরা কিছু ওয়েব ডিজাইন ও ই-কমার্স প্রোজেক্ট।</p>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
-                        <!-- কার্ড ১ -->
-                        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition group">
-                            <img src="https://placehold.co/600x400/2563eb/ffffff?text=E-Commerce+Store" data-editable="image" data-label="Project 1 Image" alt="Ecommerce" class="w-full h-48 object-cover">
-                            <div class="p-6">
-                                <h3 data-editable="text" data-label="Project 1 Title" class="text-lg font-bold text-slate-900 mb-2">Aura Fashion E-Commerce</h3>
-                                <p data-editable="text" data-label="Project 1 Description" class="text-sm text-slate-600 mb-4 leading-relaxed">দ্রুতগতির চেকআউট ও মোবাইল-ফ্রেন্ডলি অনলাইন ফ্যাশন স্টোর।</p>
-                                <a href="/portfolio/ecommerce-site.html" data-editable="link" data-label="Case Study Link" class="text-sm font-bold text-blue-600 hover:underline inline-flex items-center gap-1">View Case Study →</a>
-                            </div>
-                        </article>
-                        <!-- কার্ড ২ -->
-                        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition group">
-                            <img src="https://placehold.co/600x400/4f46e5/ffffff?text=SaaS+Dashboard" data-editable="image" data-label="Project 2 Image" alt="SaaS" class="w-full h-48 object-cover">
-                            <div class="p-6">
-                                <h3 data-editable="text" data-label="Project 2 Title" class="text-lg font-bold text-slate-900 mb-2">CloudPulse SaaS App</h3>
-                                <p data-editable="text" data-label="Project 2 Description" class="text-sm text-slate-600 mb-4 leading-relaxed">মডার্ন অ্যানালিটিক্স ড্যাশবোর্ড ও হাই-কনভার্টিং ল্যান্ডিং পেজ।</p>
-                                <a href="/portfolio/ecommerce-site.html" data-editable="link" data-label="Case Study Link" class="text-sm font-bold text-blue-600 hover:underline inline-flex items-center gap-1">View Case Study →</a>
-                            </div>
-                        </article>
-                        <!-- কার্ড ৩ -->
-                        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition group">
-                            <img src="https://placehold.co/600x400/0f766e/ffffff?text=Real+Estate+Portal" data-editable="image" data-label="Project 3 Image" alt="Real Estate" class="w-full h-48 object-cover">
-                            <div class="p-6">
-                                <h3 data-editable="text" data-label="Project 3 Title" class="text-lg font-bold text-slate-900 mb-2">UrbanNest Real Estate</h3>
-                                <p data-editable="text" data-label="Project 3 Description" class="text-sm text-slate-600 mb-4 leading-relaxed">প্রপার্টি লিস্টিং এবং ইনস্ট্যান্ট বুকিং সুবিধাসহ ওয়েবসাইট।</p>
-                                <a href="/portfolio/ecommerce-site.html" data-editable="link" data-label="Case Study Link" class="text-sm font-bold text-blue-600 hover:underline inline-flex items-center gap-1">View Case Study →</a>
-                            </div>
-                        </article>
-                    </div>
-                </section>
+      if (el.tagName === 'IMG') {
+        openImagePopup(el);
+      } else if (el.tagName === 'A' || el.tagName === 'BUTTON') {
+        openLinkPopup(el);
+      } else {
+        openTextPopup(el);
+      }
+    }, true);
+  }
 
-                <!-- সার্ভিসেস সেকশন (৩টি আইটেম) -->
-                <section id="services" class="py-16 sm:py-20 bg-slate-50 border-y border-slate-200/70 px-5 sm:px-8">
-                    <div class="max-w-7xl mx-auto">
-                        <div class="text-center max-w-2xl mx-auto mb-12">
-                            <h2 data-editable="text" data-label="Services Title" class="text-3xl font-extrabold text-slate-900 mb-3">আমাদের সার্ভিসসমূহ</h2>
-                            <p data-editable="text" data-label="Services Subtitle" class="text-slate-600 text-sm sm:text-base">ডিজাইন থেকে শুরু করে ডেভেলপমেন্ট ও SEO—সবকিছু এক ছাদের নিচে।</p>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
-                            <div class="bg-white p-7 rounded-2xl border border-slate-200 shadow-sm">
-                                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-5 font-bold text-lg">🎨</div>
-                                <h3 data-editable="text" data-label="Service 1 Title" class="text-xl font-bold text-slate-900 mb-2">Web Design</h3>
-                                <p data-editable="text" data-label="Service 1 Description" class="text-sm text-slate-600 leading-relaxed mb-4">ব্র্যান্ডের সাথে মানানসই, ক্লিন এবং ইউজার-ফ্রেন্ডলি UI/UX ওয়েব ডিজাইন।</p>
-                                <a href="/services/web-design.html" data-editable="link" data-label="Service Link" class="text-xs font-bold text-blue-600 hover:underline">বিস্তারিত জানুন →</a>
-                            </div>
-                            <div class="bg-white p-7 rounded-2xl border border-slate-200 shadow-sm">
-                                <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-5 font-bold text-lg">🛒</div>
-                                <h3 data-editable="text" data-label="Service 2 Title" class="text-xl font-bold text-slate-900 mb-2">E-commerce</h3>
-                                <p data-editable="text" data-label="Service 2 Description" class="text-sm text-slate-600 leading-relaxed mb-4">bKash/SSLCommerz পেমেন্ট ও দ্রুতগতির অর্ডার ম্যানেজমেন্টসহ অনলাইন শপ।</p>
-                                <a href="/services/web-design.html" data-editable="link" data-label="Service Link" class="text-xs font-bold text-blue-600 hover:underline">বিস্তারিত জানুন →</a>
-                            </div>
-                            <div class="bg-white p-7 rounded-2xl border border-slate-200 shadow-sm">
-                                <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-5 font-bold text-lg">📈</div>
-                                <h3 data-editable="text" data-label="Service 3 Title" class="text-xl font-bold text-slate-900 mb-2">SEO Optimization</h3>
-                                <p data-editable="text" data-label="Service 3 Description" class="text-sm text-slate-600 leading-relaxed mb-4">গুগলের প্রথম পেজে র‍্যাঙ্ক করার জন্য টেকনিক্যাল SEO ও স্পিড অপ্টিমাইজেশন।</p>
-                                <a href="/services/web-design.html" data-editable="link" data-label="Service Link" class="text-xs font-bold text-blue-600 hover:underline">বিস্তারিত জানুন →</a>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+  function openTextPopup(el) {
+    document.getElementById('editModalTitle').textContent = '✏️ লেখা পরিবর্তন করুন';
+    document.getElementById('editModalBody').innerHTML = `
+      <label>বর্তমান লেখা:</label>
+      <textarea id="popupTextVal">${el.innerText}</textarea>
+    `;
+    document.getElementById('editSaveBtn').onclick = () => {
+      el.innerText = document.getElementById('popupTextVal').value;
+      saveCurrentPageDraft();
+      closeModal('editModal');
+    };
+    document.getElementById('editModal').classList.add('active');
+  }
 
-                <!-- ফুটার -->
-                <footer id="contact" class="bg-slate-950 text-slate-300 py-12 px-5 sm:px-8">
-                    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-                        <div>
-                            <div data-editable="text" data-label="Footer Brand" class="text-white font-bold text-lg mb-1">NovaWeb Agency</div>
-                            <p data-editable="text" data-label="Footer Copyright" class="text-xs text-slate-500">© 2026 NovaWeb Agency. All rights reserved.</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-6 text-xs font-medium">
-                            <a href="#home" data-editable="link" data-label="Footer Link" class="hover:text-white transition">Home</a>
-                            <a href="#portfolio" data-editable="link" data-label="Footer Link" class="hover:text-white transition">Portfolio</a>
-                            <a href="#services" data-editable="link" data-label="Footer Link" class="hover:text-white transition">Services</a>
-                            <a href="mailto:hello@novaweb.com" data-editable="link" data-label="Footer Email" class="hover:text-white transition">hello@novaweb.com</a>
-                        </div>
-                    </div>
-                </footer>
-            `,
-            'portfolio/ecommerce-site.html': `
-                <div class="min-h-screen bg-white">
-                    <div class="max-w-4xl mx-auto px-6 py-12 sm:py-16">
-                        <a href="/index.html" data-editable="link" data-label="Back Link" class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:underline mb-8">← Back to Home</a>
-                        <span data-editable="text" data-label="Category Badge" class="inline-block px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-4">E-Commerce Case Study</span>
-                        <h1 data-editable="text" data-label="Project Heading" class="text-3xl sm:text-5xl font-extrabold text-slate-900 mb-5 leading-tight">Aura Fashion — Online Store Redesign</h1>
-                        <p data-editable="text" data-label="Project Summary" class="text-slate-600 text-base sm:text-lg leading-relaxed mb-8">ক্লায়েন্টের বিক্রি বাড়ানোর জন্য আমরা একটি আল্ট্রা-ফাস্ট ওয়েবসাইট ডিজাইন করেছি যা মোবাইলে ১ সেকেন্ডের কম সময়ে লোড হয়।</p>
-                        <img src="https://placehold.co/1000x520/2563eb/ffffff?text=Aura+Fashion+Case+Study+Showcase" data-editable="image" data-label="Case Study Image" alt="Aura Fashion" class="w-full rounded-3xl shadow-xl border border-slate-200 mb-10">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 text-center">
-                            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200">
-                                <div data-editable="text" data-label="Stat 1" class="text-3xl font-extrabold text-blue-600 mb-1">0.6s</div>
-                                <div data-editable="text" data-label="Stat 1 Label" class="text-xs font-semibold text-slate-500">Page Load Time</div>
-                            </div>
-                            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200">
-                                <div data-editable="text" data-label="Stat 2" class="text-3xl font-extrabold text-emerald-600 mb-1">+210%</div>
-                                <div data-editable="text" data-label="Stat 2 Label" class="text-xs font-semibold text-slate-500">Sales Growth</div>
-                            </div>
-                            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200">
-                                <div data-editable="text" data-label="Stat 3" class="text-3xl font-extrabold text-indigo-600 mb-1">100</div>
-                                <div data-editable="text" data-label="Stat 3 Label" class="text-xs font-semibold text-slate-500">Google Lighthouse</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `,
-            'services/web-design.html': `
-                <div class="min-h-screen bg-slate-50">
-                    <div class="max-w-5xl mx-auto px-6 py-12 sm:py-16">
-                        <a href="/index.html" data-editable="link" data-label="Back Link" class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:underline mb-8">← Back to Home</a>
-                        <h1 data-editable="text" data-label="Service Heading" class="text-3xl sm:text-5xl font-extrabold text-slate-900 mb-4">কাস্টম ওয়েব ডিজাইন প্যাকেজ</h1>
-                        <p data-editable="text" data-label="Service Subtitle" class="text-slate-600 text-base sm:text-lg mb-10 max-w-2xl">আপনার ব্যবসার বাজেট ও প্রয়োজন অনুযায়ী সেরা ওয়েবসাইট প্যাকেজটি বেছে নিন।</p>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
-                                <h3 data-editable="text" data-label="Plan 1 Name" class="text-xl font-bold text-slate-900 mb-1">Starter Website</h3>
-                                <div data-editable="text" data-label="Plan 1 Price" class="text-4xl font-extrabold text-blue-600 mb-4">৳১২,০০০</div>
-                                <p data-editable="text" data-label="Plan 1 Desc" class="text-sm text-slate-600 mb-6">নতুন ব্যবসা বা পোর্টফোলিওর জন্য ৫ পেজের সুপার-ফাস্ট স্ট্যাটিক ওয়েবসাইট।</p>
-                                <a href="#contact" data-editable="link" data-label="Plan 1 Button" class="block text-center py-3 rounded-full bg-slate-900 hover:bg-blue-600 text-white text-sm font-bold transition">Order Starter</a>
-                            </div>
-                            <div class="bg-white p-8 rounded-3xl border-2 border-blue-600 shadow-lg">
-                                <h3 data-editable="text" data-label="Plan 2 Name" class="text-xl font-bold text-slate-900 mb-1">Pro Business + Visual CMS</h3>
-                                <div data-editable="text" data-label="Plan 2 Price" class="text-4xl font-extrabold text-blue-600 mb-4">৳২৫,০০০</div>
-                                <p data-editable="text" data-label="Plan 2 Desc" class="text-sm text-slate-600 mb-6">আনলিমিটেড পোর্টফোলিও পেজ, ইমেজ আপলোড ও ১-ক্লিক GitHub পাবলিশ সিস্টেমসহ।</p>
-                                <a href="#contact" data-editable="link" data-label="Plan 2 Button" class="block text-center py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">Order Pro Business</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `
+  function openLinkPopup(el) {
+    const isLink = el.tagName === 'A';
+    document.getElementById('editModalTitle').textContent = isLink ? '🔗 মেনু / লিংক পরিবর্তন' : '🔘 বাটন পরিবর্তন';
+    document.getElementById('editModalBody').innerHTML = `
+      <label>নাম (Text):</label>
+      <input type="text" id="popupLinkText" value="${el.innerText}" />
+      ${isLink ? `<label>লিংক (URL):</label><input type="text" id="popupLinkUrl" value="${el.getAttribute('href') || ''}" />` : ''}
+    `;
+    document.getElementById('editSaveBtn').onclick = () => {
+      el.innerText = document.getElementById('popupLinkText').value;
+      if (isLink) el.setAttribute('href', document.getElementById('popupLinkUrl').value);
+      saveCurrentPageDraft();
+      closeModal('editModal');
+    };
+    document.getElementById('editModal').classList.add('active');
+  }
+
+  function openImagePopup(el) {
+    document.getElementById('editModalTitle').textContent = '🖼️ ছবি পরিবর্তন / আপলোড';
+    document.getElementById('editModalBody').innerHTML = `
+      <label>নতুন ছবি আপলোড করুন:</label>
+      <input type="file" id="popupImgFile" accept="image/*" />
+      <label>অথবা ছবির লিংক (URL):</label>
+      <input type="text" id="popupImgUrl" value="${el.getAttribute('src') || ''}" />
+    `;
+    document.getElementById('editSaveBtn').onclick = () => {
+      const fileInput = document.getElementById('popupImgFile');
+      if (fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const base64 = ev.target.result.split(',')[1];
+          const imgPath = `images/${Date.now()}-${file.name.replace(/\s+/g, '-')}`;
+          drafts[imgPath] = { content: base64, isBinary: true };
+          el.src = ev.target.result;
+          el.setAttribute('data-draft-src', '/' + imgPath);
+          saveCurrentPageDraft();
+          closeModal('editModal');
         };
+        reader.readAsDataURL(file);
+      } else {
+        el.setAttribute('src', document.getElementById('popupImgUrl').value);
+        saveCurrentPageDraft();
+        closeModal('editModal');
+      }
+    };
+    document.getElementById('editModal').classList.add('active');
+  }
 
-        // ২. স্টেট ম্যানেজমেন্ট
-        let currentPage = 'index.html';
-        let isEditMode = true;
-        let draftQueue = []; // { file, summary, type }
-        let activeElement = null;
+  function saveCurrentPageDraft() {
+    const doc = document.getElementById('siteFrame').contentDocument.cloneNode(true);
+    doc.querySelectorAll('img[data-draft-src]').forEach(img => {
+      img.setAttribute('src', img.getAttribute('data-draft-src'));
+      img.removeAttribute('data-draft-src');
+    });
+    const finalHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
+    drafts[currentPath] = { content: finalHtml, isBinary: false };
+    persistDrafts();
+  }
 
-        const root = document.getElementById('live-website-root');
-        const pageSwitcher = document.getElementById('page-switcher');
-        const draftBadge = document.getElementById('draft-badge');
-        const tooltip = document.getElementById('hover-tooltip');
+  function openNewPageModal() {
+    document.getElementById('newPageModal').classList.add('active');
+  }
 
-        // ৩. পেজ সুইচার আপডেট ও পেজ লোড
-        function renderPageSwitcher() {
-            pageSwitcher.innerHTML = '';
-            Object.keys(pages).forEach(path => {
-                const opt = document.createElement('option');
-                opt.value = path;
-                opt.textContent = path;
-                if (path === currentPage) opt.selected = true;
-                pageSwitcher.appendChild(opt);
-            });
+  function saveNewPageToDraft() {
+    const folder = document.getElementById('newPageFolder').value;
+    let name = document.getElementById('newPageName').value.trim();
+    const code = document.getElementById('newPageCode').value.trim();
+    if (!name || !code) return alert('ফাইলের নাম ও HTML কোড দিন!');
+    if (!name.endsWith('.html')) name += '.html';
+    const fullPath = folder ? `${folder}/${name}` : name;
+
+    drafts[fullPath] = { content: code, isBinary: false };
+    persistDrafts();
+
+    const sel = document.getElementById('pageSelect');
+    const opt = document.createElement('option');
+    opt.value = fullPath;
+    opt.textContent = fullPath + ' (Draft)';
+    sel.appendChild(opt);
+    sel.value = fullPath;
+    loadPageFromRepo(fullPath);
+    closeModal('newPageModal');
+  }
+
+  function persistDrafts() {
+    localStorage.setItem('gh_editor_drafts', JSON.stringify(drafts));
+    updateDraftBadge();
+  }
+
+  function updateDraftBadge() {
+    document.getElementById('draftCount').textContent = Object.keys(drafts).length;
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+  }
+
+  async function publishAllDrafts() {
+    const keys = Object.keys(drafts);
+    if (keys.length === 0) return alert('পাবলিশ করার মতো কোনো পরিবর্তন (Draft) নেই!');
+    if (!confirm(`মোট ${keys.length}টি ফাইল/ছবি একসাথে (১টি বিল্ডে) GitHub-এ পাবলিশ করবেন?`)) return;
+
+    try {
+      const refData = await ghFetch(`/git/ref/heads/${config.branch}`);
+      const latestCommitSha = refData.object.sha;
+      const commitData = await ghFetch(`/git/commits/${latestCommitSha}`);
+      const baseTreeSha = commitData.tree.sha;
+
+      const treeItems = [];
+      for (const path of keys) {
+        const item = drafts[path];
+        if (item.isBinary) {
+          const blob = await ghFetch('/git/blobs', {
+            method: 'POST',
+            body: JSON.stringify({ content: item.content, encoding: 'base64' })
+          });
+          treeItems.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
+        } else {
+          treeItems.push({ path, mode: '100644', type: 'blob', content: item.content });
         }
+      }
 
-        function loadPage(path) {
-            currentPage = path;
-            root.innerHTML = pages[path];
-            renderPageSwitcher();
-            bindEditables();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+      const newTree = await ghFetch('/git/trees', {
+        method: 'POST',
+        body: JSON.stringify({ base_tree: baseTreeSha, tree: treeItems })
+      });
 
-        // ৪. সরাসরি ওয়েবসাইটের ওপর ইন-প্লেস ক্লিক লিসেনার
-        function bindEditables() {
-            const elements = root.querySelectorAll('[data-editable]');
-            elements.forEach(el => {
-                const type = el.getAttribute('data-editable');
-                const label = el.getAttribute('data-label') || 'Element';
+      const newCommit = await ghFetch('/git/commits', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: `Visual Studio Batch Update (${keys.length} files)`,
+          tree: newTree.sha,
+          parents: [latestCommitSha]
+        })
+      });
 
-                el.addEventListener('mouseenter', () => {
-                    if (!isEditMode) return;
-                    const rect = el.getBoundingClientRect();
-                    if (type === 'image') tooltip.textContent = `📷 Click to change image`;
-                    else if (type === 'link') tooltip.textContent = `🔗 Click to edit link/menu`;
-                    else tooltip.textContent = `✏️ Click to edit text`;
+      await ghFetch(`/git/refs/heads/${config.branch}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: newCommit.sha })
+      });
 
-                    tooltip.style.left = `${Math.max(12, rect.left)}px`;
-                    tooltip.style.top = `${Math.max(36, rect.top)}px`;
-                    tooltip.style.display = 'block';
-                });
-
-                el.addEventListener('mouseleave', () => {
-                    tooltip.style.display = 'none';
-                });
-
-                el.addEventListener('click', (e) => {
-                    if (!isEditMode) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    tooltip.style.display = 'none';
-                    activeElement = el;
-
-                    if (type === 'text') openTextModal(el, label);
-                    else if (type === 'image') openImageModal(el);
-                    else if (type === 'link') openLinkModal(el);
-                });
-            });
-        }
-
-        // ৫. পপআপ মডালসমূহ ওপেন করার ফাংশন
-        function showModal(id) {
-            const m = document.getElementById(id);
-            m.classList.remove('hidden');
-            m.classList.add('flex');
-        }
-        function closeAllModals() {
-            document.querySelectorAll('.fixed[id$="-modal"]').forEach(m => {
-                m.classList.add('hidden');
-                m.classList.remove('flex');
-            });
-        }
-
-        function openTextModal(el, label) {
-            document.getElementById('text-modal-label').textContent = label;
-            document.getElementById('text-edit-input').value = el.innerText.trim();
-            showModal('text-modal');
-            setTimeout(() => document.getElementById('text-edit-input').focus(), 80);
-        }
-
-        function openImageModal(el) {
-            const src = el.getAttribute('src') || '';
-            document.getElementById('modal-image-preview').src = src;
-            document.getElementById('image-url-input').value = src.startsWith('data:') ? '' : src;
-            document.getElementById('image-file-input').value = '';
-            showModal('image-modal');
-        }
-
-        function openLinkModal(el) {
-            document.getElementById('link-label-input').value = el.innerText.trim();
-            document.getElementById('link-href-input').value = el.getAttribute('href') || '';
-            showModal('link-modal');
-        }
-
-        // ৬. ড্রাফট কিউ আপডেট ও টোস্ট
-        function addDraft(file, summary, type = 'modified') {
-            draftQueue.push({ file, summary, type });
-            draftBadge.textContent = draftQueue.length;
-        }
-
-        let toastTimer = null;
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-text').textContent = msg;
-            toast.classList.remove('-translate-y-24', 'opacity-0');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.add('-translate-y-24', 'opacity-0');
-            }, 3400);
-        }
-
-        // ৭. ইভেন্ট লিসেনারসমূহ
-        pageSwitcher.onchange = (e) => loadPage(e.target.value);
-
-        document.querySelectorAll('.close-modal').forEach(btn => {
-            btn.onclick = closeAllModals;
-        });
-
-        // Edit Mode / Preview Mode টগল
-        document.getElementById('toggle-edit-mode').onclick = function() {
-            isEditMode = !isEditMode;
-            document.body.classList.toggle('edit-mode', isEditMode);
-            document.getElementById('edit-mode-label').textContent = isEditMode ? 'Edit ON' : 'Preview Mode';
-            this.className = isEditMode
-                ? 'flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-blue-600/25 text-blue-300 border border-blue-500/40 hover:bg-blue-600/35 transition shrink-0'
-                : 'flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-slate-700/80 text-slate-300 border border-white/10 hover:bg-slate-600 transition shrink-0';
-            showToast(isEditMode ? 'ভিজুয়াল এডিট মোড চালু হয়েছে!' : 'প্রিভিউ মোড: এখন সাধারণভাবে লিংকে ক্লিক করতে পারবেন।');
-        };
-
-        // টেক্সট সেভ
-        document.getElementById('save-text-btn').onclick = () => {
-            if (!activeElement) return;
-            const newText = document.getElementById('text-edit-input').value.trim();
-            if (newText) {
-                activeElement.innerText = newText;
-                pages[currentPage] = root.innerHTML;
-                addDraft(currentPage, 'Text updated', 'modified');
-                showToast('✅ লেখা ড্রাফটে সেভ হয়েছে!');
-            }
-            closeAllModals();
-        };
-
-        // ছবি ফাইল আপলোড প্রিভিউ (FileReader)
-        document.getElementById('image-file-input').onchange = (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                document.getElementById('modal-image-preview').src = ev.target.result;
-                document.getElementById('image-url-input').value = ev.target.result;
-            };
-            reader.readAsDataURL(file);
-        };
-
-        // ছবি সেভ
-        document.getElementById('save-image-btn').onclick = () => {
-            if (!activeElement) return;
-            const newSrc = document.getElementById('image-url-input').value.trim();
-            if (newSrc) {
-                activeElement.src = newSrc;
-                pages[currentPage] = root.innerHTML;
-                addDraft(currentPage, 'Image replaced', 'image');
-                showToast('🖼️ ছবি সফলভাবে আপডেট হয়েছে!');
-            }
-            closeAllModals();
-        };
-
-        // লিংক ও মেনু সেভ
-        document.getElementById('save-link-btn').onclick = () => {
-            if (!activeElement) return;
-            const newLabel = document.getElementById('link-label-input').value.trim();
-            const newHref = document.getElementById('link-href-input').value.trim();
-            if (newLabel) activeElement.innerText = newLabel;
-            if (newHref) activeElement.setAttribute('href', newHref);
-            pages[currentPage] = root.innerHTML;
-            addDraft(currentPage, `Link updated (${newLabel})`, 'modified');
-            closeAllModals();
-            showToast('🔗 মেনু/বাটন লিংক ড্রাফটে সেভ হয়েছে!');
-        };
-
-        // + নতুন পেজ মডাল
-        document.getElementById('open-new-page-btn').onclick = () => showModal('new-page-modal');
-
-        document.getElementById('load-sample-html-btn').onclick = () => {
-            document.getElementById('new-page-filename').value = 'brand-redesign.html';
-            document.getElementById('new-page-html-input').value = `<div class="min-h-screen bg-white px-6 py-16 max-w-4xl mx-auto text-center">\n  <a href="/index.html" data-editable="link" data-label="Back Link" class="inline-block text-sm font-semibold text-blue-600 mb-6 hover:underline">← Back to Home</a>\n  <span data-editable="text" data-label="Badge" class="block w-fit mx-auto px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-3">AI Generated Portfolio</span>\n  <h1 data-editable="text" data-label="Heading" class="text-4xl font-extrabold text-slate-900 mb-4">Brand Redesign Case Study</h1>\n  <p data-editable="text" data-label="Description" class="text-slate-600 text-base max-w-xl mx-auto mb-8">এই পেজটি AI HTML কোড পেস্ট করে তৈরি করা হয়েছে। আপনি সরাসরি এখানকার লেখা, ছবি বা বাটনে ক্লিক করে এডিট করতে পারবেন!</p>\n  <img src="https://placehold.co/900x480/4f46e5/ffffff?text=Brand+Redesign+Showcase" data-editable="image" data-label="Hero Image" class="w-full rounded-3xl shadow-xl border border-slate-200 mb-8">\n  <a href="#contact" data-editable="link" data-label="CTA Button" class="inline-block px-7 py-3 rounded-full bg-indigo-600 text-white text-sm font-bold shadow-lg">Start Similar Project</a>\n</div>`;
-        };
-
-        document.getElementById('confirm-add-page-btn').onclick = () => {
-            const folder = document.getElementById('new-page-folder').value;
-            let filename = document.getElementById('new-page-filename').value.trim();
-            const html = document.getElementById('new-page-html-input').value.trim();
-            if (!filename || !html) {
-                showToast('অনুগ্রহ করে ফাইলের নাম ও HTML কোড দিন!');
-                return;
-            }
-            if (!filename.endsWith('.html')) filename += '.html';
-            const fullPath = `${folder}${filename}`;
-            pages[fullPath] = html;
-            addDraft(fullPath, 'New AI HTML page added', 'new');
-            closeAllModals();
-            loadPage(fullPath);
-            showToast(`✅ নতুন পেজ "${fullPath}" ড্রাফটে যোগ হয়েছে!`);
-        };
-
-        // 🚀 Publish All (1 Build) মডাল
-        document.getElementById('open-publish-btn').onclick = () => {
-            if (draftQueue.length === 0) {
-                showToast('পাবলিশ করার মতো কোনো পরিবর্তন (Draft) নেই!');
-                return;
-            }
-            const list = document.getElementById('publish-queue-list');
-            list.innerHTML = draftQueue.map(d => `
-                <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 last:border-0 last:pb-0">
-                    <span class="font-mono text-[11px] font-bold text-blue-700 truncate">${d.file}</span>
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${d.type === 'new' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'} shrink-0">${d.summary}</span>
-                </div>
-            `).join('');
-            document.getElementById('publish-progress').classList.add('hidden');
-            document.getElementById('confirm-publish-btn').disabled = false;
-            showModal('publish-modal');
-        };
-
-        document.getElementById('confirm-publish-btn').onclick = () => {
-            const btn = document.getElementById('confirm-publish-btn');
-            btn.disabled = true;
-            document.getElementById('publish-progress').classList.remove('hidden');
-            const bar = document.getElementById('publish-bar');
-            const stepLabel = document.getElementById('publish-step-label');
-            const percentLabel = document.getElementById('publish-percent-label');
-
-            const steps = [
-                { p: 35, t: 'পরিবর্তিত HTML ও ছবি প্রস্তুত হচ্ছে...' },
-                { p: 75, t: '১টি GitHub Commit তৈরি হচ্ছে...' },
-                { p: 100, t: 'Cloudflare Pages-এ সিঙ্ক সম্পন্ন!' }
-            ];
-            let i = 0;
-            const timer = setInterval(() => {
-                bar.style.width = `${steps[i].p}%`;
-                stepLabel.textContent = steps[i].t;
-                percentLabel.textContent = `${steps[i].p}%`;
-                i++;
-                if (i >= steps.length) {
-                    clearInterval(timer);
-                    setTimeout(() => {
-                        draftQueue = [];
-                        draftBadge.textContent = '0';
-                        closeAllModals();
-                        showToast('🚀 সফল! সব পরিবর্তন মাত্র ১টি Cloudflare বিল্ডে পাবলিশ হয়েছে।');
-                    }, 450);
-                }
-            }, 550);
-        };
-
-        // ৮. অ্যাপ চালু করা
-        window.onload = () => {
-            lucide.createIcons();
-            loadPage('index.html');
-            setTimeout(() => {
-                showToast('যেকোনো লেখা, ছবি, মেনু বা বাটনে ক্লিক করে সরাসরি এডিট করুন!');
-            }, 300);
-        };
-    </script>
+      drafts = {};
+      persistDrafts();
+      alert('✅ সফল! সব পরিবর্তন একটি মাত্র Commit-এ (১ বিল্ড খরচে) পাবলিশ হয়েছে। ৩০-৬০ সেকেন্ডে লাইভ হয়ে যাবে।');
+    } catch (e) {
+      alert('পাবলিশ করতে সমস্যা হয়েছে: ' + e.message);
+    }
+  }
+</script>
 </body>
 </html>
